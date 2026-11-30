@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Interactive solar system simulator with real-time Keplerian orbital mechanics, educational telemetry, and deep-space visuals." />
+  <title>Solar System — Interactive Orbital Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ffb638'/%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23ffb638' stroke-opacity='.4' stroke-width='1.5'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+  <!-- ==================== SPACE CANVAS ==================== -->
+  <canvas id="scene" aria-label="Interactive solar system view"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- ==================== HUD LAYER ==================== -->
+  <div id="hud">
+
+    <!-- Top bar: brand · quick-jump dock · scale toggle / reset -->
+    <header id="topbar">
+      <div class="glass brand">
+        <div class="brand-title">SOLAR&nbsp;SYSTEM</div>
+        <div class="brand-sub">Interactive Orbital Simulator</div>
+      </div>
+
+      <nav id="dock" class="glass" aria-label="Quick-jump to celestial body">
+        <!-- populated by app.js -->
+      </nav>
+
+      <div class="glass top-right">
+        <div class="seg" id="scaleToggle" role="group" aria-label="Scale mode">
+          <button class="seg-btn active" data-scale="visual" title="Exaggerated sizes &amp; compressed distances">Visual</button>
+          <button class="seg-btn" data-scale="true" title="True relative radii and orbital spacing">True Scale</button>
+        </div>
+        <button id="btnReset" class="btn" title="Free camera &amp; reset view (R)">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8 2a6 6 0 1 0 5.9 5H12a4.5 4.5 0 1 1-1.3-3.1L9 6h5V1l-1.8 1.8A6 6 0 0 0 8 2z"/></svg>
+          <span>Reset View</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left: display overlays -->
+    <aside id="overlays" class="glass" aria-label="Display overlays">
+      <h3>DISPLAY</h3>
+      <label class="pill"><input type="checkbox" id="tgOrbits" checked /><span class="dot"></span>Orbit Paths</label>
+      <label class="pill"><input type="checkbox" id="tgLabels" checked /><span class="dot"></span>Planet Labels</label>
+      <label class="pill"><input type="checkbox" id="tgBelt" checked /><span class="dot"></span>Asteroid Belt</label>
+      <label class="pill"><input type="checkbox" id="tgGrid" /><span class="dot"></span>Ecliptic Grid</label>
+    </aside>
+
+    <!-- Right: planet inspector drawer -->
+    <aside id="inspector" class="glass" aria-label="Planet inspector" data-open="false">
+      <button id="inspClose" class="icon-btn" title="Close (Esc)" aria-label="Close inspector">
+        <svg viewBox="0 0 12 12" width="11" height="11"><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2 2l8 8M10 2l-8 8"/></svg>
+      </button>
+
+      <div class="insp-head">
+        <div class="insp-glyph" id="inspGlyph">☉</div>
+        <div>
+          <h2 id="inspName">Sun</h2>
+          <div class="insp-class" id="inspClass">Star</div>
+        </div>
+      </div>
+
+      <p class="insp-overview" id="inspOverview"></p>
+
+      <h4>TELEMETRY</h4>
+      <dl class="telemetry">
+        <div class="row"><dt>Distance from Sun</dt><dd id="tDist">—</dd></div>
+        <div class="row sub"><dt>Orbital velocity</dt><dd id="tVel">—</dd></div>
+        <div class="row sub"><dt>Distance (million km)</dt><dd id="tDistKm">—</dd></div>
+        <div class="row"><dt>Surface temperature</dt><dd id="tTemp">—</dd></div>
+        <div class="row"><dt>Day length</dt><dd id="tDay">—</dd></div>
+        <div class="row"><dt>Year length</dt><dd id="tYear">—</dd></div>
+        <div class="row"><dt>Known moons</dt><dd id="tMoons">—</dd></div>
+      </dl>
+
+      <div class="fact" id="inspFact"></div>
+    </aside>
+
+    <!-- Bottom: time control bar -->
+    <footer id="timebar" class="glass">
+      <button id="btnPlay" class="round-btn" title="Play / Pause (Space)" aria-label="Play or pause">
+        <svg id="iconPlay" viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>
+        <svg id="iconPause" viewBox="0 0 16 16" width="15" height="15" style="display:none"><path fill="currentColor" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+      </button>
+
+      <button id="btnRev" class="round-btn" title="Reverse time direction" aria-label="Reverse time">
+        <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 13.5v-11L1.5 8zM15 13.5v-11L8.5 8z"/></svg>
+      </button>
+
+      <div class="presets" role="group" aria-label="Speed presets">
+        <button class="chip" data-speed="1">1 day/s</button>
+        <button class="chip" data-speed="7">1 wk/s</button>
+        <button class="chip active" data-speed="30.44">1 mo/s</button>
+        <button class="chip" data-speed="365.25">1 yr/s</button>
+      </div>
+
+      <div class="speed-wrap">
+        <input type="range" id="speedSlider" min="-1" max="4" step="0.01" value="1.483" aria-label="Simulation speed" />
+        <div class="speed-labels"><span>0.1 d/s</span><span id="speedReadout">1.0 month/s</span><span>10 000 d/s</span></div>
+      </div>
+
+      <div class="clock">
+        <div class="clock-label">SIM DATE (EARTH)</div>
+        <div class="clock-date" id="dateDisplay">2026-11-30</div>
+      </div>
+    </footer>
+
+    <!-- Transient interaction hint -->
+    <div id="hint">
+      <b>Drag</b> to pan · <b>Scroll</b> to zoom · <b>Click</b> a world to inspect
+      &nbsp;·&nbsp; <b>Space</b> pause · <b>R</b> reset · <b>1–8</b> planets · <b>0</b> Sun · <b>Esc</b> free camera
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
